@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daniela's Lanches</title>
+    <!-- Fonte Inter para uma tipografia moderna e limpa -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <!-- Tailwind CSS CDN para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Fundo escuro */
+            color: #e2e8f0;
+        }
+        .main-container {
+            min-height: 100vh;
+        }
+        .section {
+            display: none;
+            animation: fadeIn 0.8s ease-in-out;
+        }
+        .section.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .chat-bubble {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 1.5rem;
+            margin-bottom: 8px;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+        .chat-bubble.user {
+            background-color: #2d3748; /* Cinza escuro para o usuário */
+            color: #f7fafc;
+            border-bottom-right-radius: 0;
+            text-align: right;
+            margin-left: auto;
+        }
+        .chat-bubble.ai {
+            background-color: #d4af37; /* Dourado para a IA */
+            color: #1a202c;
+            border-bottom-left-radius: 0;
+            text-align: left;
+            margin-right: auto;
+        }
+        .loading-dots span {
+            animation: dot-pulse 1s cubic-bezier(0.445, 0.050, 0.550, 0.950) infinite;
+        }
+        .loading-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .loading-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes dot-pulse {
+            0%, 100% { transform: scale(0); opacity: 0.5; }
+            50% { transform: scale(1); opacity: 1; }
+        }
+        .phrase-slide {
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+        }
+        .phrase-slide.active {
+            opacity: 1;
+        }
+        .golden-text {
+            color: #d4af37;
+        }
+        .golden-border {
+            border-color: #d4af37;
+        }
+        .golden-bg {
+            background-color: #d4af37;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #1a202c;
+            margin: auto;
+            padding: 24px;
+            border: 2px solid #d4af37;
+            border-radius: 1rem;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .close-button {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+        .close-button:hover,
+        .close-button:focus {
+            color: #d4af37;
+            text-decoration: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-[#0d1117] flex items-center justify-center main-container">
+
+    <!-- Modal para mensagens gerais -->
+    <div id="message-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-[#1a202c] golden-border border-4">
+            <div class="mt-3 text-center">
+                <h3 class="text-lg leading-6 font-medium golden-text" id="modal-title"></h3>
+                <div class="mt-2 px-7 py-3">
+                    <p class="text-sm text-gray-400" id="modal-content"></p>
+                </div>
+                <div class="items-center px-4 py-3">
+                    <button id="modal-close" class="px-4 py-2 golden-bg text-[#1a202c] text-base font-medium rounded-md w-full shadow-sm hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-yellow-500">
+                        OK
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para sugestão de menu -->
+    <div id="recommender-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" id="recommender-close">&times;</span>
+            <h3 class="text-2xl font-bold golden-text text-center mb-4">✨ Sugestão de Menu ✨</h3>
+            <p class="text-gray-400 mb-4 text-center">Diga como se sente e descubra o lanche perfeito para si!</p>
+            <textarea id="recommender-input" rows="3" placeholder="Ex: 'Estou com vontade de algo doce e fofinho' ou 'Quero algo leve e refrescante'." class="w-full p-3 rounded-md border border-gray-600 bg-[#2d3748] text-gray-200 focus:outline-none focus:golden-border transition-all duration-300"></textarea>
+            <button id="recommender-button" class="mt-4 w-full py-3 px-4 golden-bg text-[#1a202c] font-semibold rounded-lg shadow-md hover:bg-yellow-700 transition-all duration-300">
+                Obter Sugestão
+            </button>
+            <div id="recommender-result" class="mt-6 p-4 rounded-md bg-[#2d3748] golden-border border-2 hidden">
+                <p class="text-sm font-semibold golden-text mb-2">A nossa sugestão é:</p>
+                <p id="recommender-text" class="text-gray-200"></p>
+            </div>
+            <div id="recommender-loading" class="mt-6 text-center hidden">
+                <div class="flex items-center justify-center space-x-1 loading-dots">
+                    <span class="w-2 h-2 golden-bg rounded-full"></span>
+                    <span class="w-2 h-2 golden-bg rounded-full"></span>
+                    <span class="w-2 h-2 golden-bg rounded-full"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container Principal do Aplicativo -->
+    <div class="bg-[#1a202c] shadow-2xl rounded-3xl p-6 md:p-10 w-full max-w-lg mx-auto my-8 golden-border border-4">
+
+        <!-- Header e Logo -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold golden-text mb-2">Daniela's Lanches</h1>
+            <p class="text-gray-400 italic">Sabores caseiros, feitos com carinho!</p>
+            <div class="mt-4 text-sm text-gray-400 font-medium">Utilizadores Registados: <span id="user-count" class="font-bold text-lg golden-text">0</span></div>
+        </div>
+
+        <!-- Slideshow de Frases -->
+        <div id="phrase-slideshow" class="h-12 flex items-center justify-center text-center mb-6">
+            <p id="current-phrase" class="text-lg font-semibold golden-text phrase-slide"></p>
+        </div>
+
+        <!-- Navegação de abas -->
+        <div class="flex justify-center mb-6 space-x-2 md:space-x-4">
+            <button id="tab-chat" class="tab-button golden-bg hover:bg-yellow-700 text-[#1a202c] font-semibold py-2 px-4 rounded-full shadow-md transition duration-300">
+                Chat
+            </button>
+            <button id="tab-register" class="tab-button bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-full shadow-md transition duration-300">
+                Cadastro
+            </button>
+            <button id="tab-menu" class="tab-button bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-full shadow-md transition duration-300">
+                Menu
+            </button>
+        </div>
+
+        <!-- Seção do Chatbot -->
+        <div id="section-chat" class="section active bg-[#2d3748] rounded-2xl p-4 golden-border border-2">
+            <h2 class="text-2xl font-bold golden-text text-center mb-4">Olá! Como posso ajudar?</h2>
+            <div id="chat-container" class="h-80 overflow-y-auto mb-4 p-2 bg-[#1a202c] rounded-xl shadow-inner flex flex-col-reverse">
+                <div id="chat-messages" class="flex flex-col"></div>
+                <div id="typing-indicator" class="chat-bubble ai hidden">
+                    <div class="flex items-center space-x-1 loading-dots">
+                        <span class="w-2 h-2 golden-bg rounded-full"></span>
+                        <span class="w-2 h-2 golden-bg rounded-full"></span>
+                        <span class="w-2 h-2 golden-bg rounded-full"></span>
+                    </div>
+                </div>
+            </div>
+            <form id="chat-form" class="flex items-center">
+                <input type="text" id="chat-input" placeholder="Escreva a sua mensagem..." class="flex-grow rounded-full p-3 border border-gray-600 bg-[#2d3748] text-gray-200 focus:outline-none focus:ring-2 golden-border transition-all duration-300">
+                <button type="submit" class="ml-2 golden-bg text-[#1a202c] rounded-full p-3 hover:bg-yellow-700 transition duration-300 shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+
+        <!-- Seção de Cadastro -->
+        <div id="section-register" class="section bg-[#2d3748] rounded-2xl p-4 golden-border border-2">
+            <h2 class="text-2xl font-bold golden-text text-center mb-4">Registe-se para Novidades!</h2>
+            <form id="register-form" class="space-y-4">
+                <div>
+                    <label for="name" class="block text-sm font-medium text-gray-400">Nome:</label>
+                    <input type="text" id="name" required class="mt-1 block w-full rounded-md border-gray-600 shadow-sm p-3 bg-[#1a202c] text-gray-200 focus:border-blue-500 focus:ring-blue-500 transition-all duration-300">
+                </div>
+                <div>
+                    <label for="email" class="block text-sm font-medium text-gray-400">E-mail:</label>
+                    <input type="email" id="email" required class="mt-1 block w-full rounded-md border-gray-600 shadow-sm p-3 bg-[#1a202c] text-gray-200 focus:border-blue-500 focus:ring-blue-500 transition-all duration-300">
+                </div>
+                <button type="submit" class="w-full py-3 px-4 golden-bg text-[#1a202c] font-semibold rounded-lg shadow-md hover:bg-yellow-700 transition-all duration-300">
+                    Registar
+                </button>
+            </form>
+            <!-- Novo botão Gerador de Slogans -->
+            <button id="slogan-generator-button" class="w-full mt-4 py-3 px-4 golden-text font-semibold rounded-lg shadow-md border-2 golden-border hover:bg-yellow-800 hover:text-white transition-all duration-300">
+                Gerar Slogan de Marketing ✨
+            </button>
+            <!-- Adicionado link para LinkedIn na seção de Cadastro -->
+            <div class="mt-6 text-center">
+                <a href="#" class="inline-flex items-center golden-text hover:text-yellow-600 font-medium">
+                    <svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
+                    </svg>
+                    Ligue-se a nós no LinkedIn
+                </a>
+            </div>
+        </div>
+
+        <!-- Seção do Cardápio -->
+        <div id="section-menu" class="section bg-[#2d3748] rounded-2xl p-4 golden-border border-2">
+            <h2 class="text-2xl font-bold golden-text text-center mb-4">O Nosso Menu</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-[#1a202c] rounded-xl shadow-lg p-4 transition-transform hover:scale-105 duration-300">
+                    <h3 class="font-bold text-lg golden-text mb-1">Sanduíche de Pernil</h3>
+                    <p class="text-gray-400 text-sm">Pão francês, pernil desfiado, queijo mussarela e vinagrete. Acompanha maionese caseira.</p>
+                </div>
+                <div class="bg-[#1a202c] rounded-xl shadow-lg p-4 transition-transform hover:scale-105 duration-300">
+                    <h3 class="font-bold text-lg golden-text mb-1">Coxinha de Frango</h3>
+                    <p class="text-gray-400 text-sm">Massa macia, recheio de frango cremoso e muito catupiry. Fritura perfeita.</p>
+                </div>
+                <div class="bg-[#1a202c] rounded-xl shadow-lg p-4 transition-transform hover:scale-105 duration-300">
+                    <h3 class="font-bold text-lg golden-text mb-1">Bolo de Cenoura com Chocolate</h3>
+                    <p class="text-gray-400 text-sm">Bolo fofinho de cenoura com uma generosa camada de brigadeiro cremoso.</p>
+                </div>
+                <div class="bg-[#1a202c] rounded-xl shadow-lg p-4 transition-transform hover:scale-105 duration-300">
+                    <h3 class="font-bold text-lg golden-text mb-1">Sumo Natural</h3>
+                    <p class="text-gray-400 text-sm">Sumo de laranja, limão, ou maracujá, feito na hora.</p>
+                </div>
+            </div>
+            <!-- Novo botão Sugestão de Menu -->
+            <button id="recommender-show-button" class="w-full mt-4 py-3 px-4 golden-text font-semibold rounded-lg shadow-md border-2 golden-border hover:bg-yellow-800 hover:text-white transition-all duration-300">
+                Sugestão de Menu ✨
+            </button>
+            <!-- Seção de pedidos e redes sociais -->
+            <div class="mt-8 text-center">
+                <h3 class="text-xl font-bold golden-text mb-4">Faça o seu Pedido e Siga-nos!</h3>
+                <div class="flex justify-center space-x-4">
+                    <!-- Botão do WhatsApp para pedidos -->
+                    <a href="https://wa.me/SEU_NUMERO" target="_blank" class="flex items-center golden-bg text-[#1a202c] font-semibold py-3 px-6 rounded-full shadow-md hover:bg-yellow-700 transition duration-300">
+                        <svg class="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12.04 2.16c-5.46 0-9.9 4.44-9.9 9.9 0 1.77.46 3.42 1.25 4.88l-1.3 4.75 4.89-1.28c1.44.78 3.1 1.22 4.86 1.22 5.46 0 9.9-4.44 9.9-9.9s-4.44-9.9-9.9-9.9zm0 18.06c-1.57 0-3.04-.45-4.32-1.23l-.31-.19-.75.2c-1.12.3-2.3.43-3.48.33l-1.58.11.44-1.63c-.1-.36-.26-.74-.46-1.12l-.21-.37c-.75-1.4-1.14-3.02-1.14-4.75 0-4.66 3.79-8.45 8.45-8.45 2.27 0 4.39.9 5.99 2.51s2.51 3.72 2.51 5.99c0 4.66-3.79 8.45-8.45 8.45zm5.18-7.91c-.28-.14-.72-.36-1.04-.54s-.6-.28-.84-.33c-.22-.05-.48-.05-.68.23s-.77.94-.94 1.13c-.16.2-.33.22-.61.1c-.28-.1-.66-.23-1.25-.76s-1.46-1.27-1.92-2.07c-.45-.79-.05-1.22.37-1.66s.59-.97.77-1.46c.18-.49.1-.92-.04-1.29-.14-.38-.63-.9-.87-.8c-.24.1-.53.15-.81.15s-.58.12-.86.23c-.28.1-.5.25-.78.38-.28.14-.64.36-.94.67-.3.32-.62.72-.94 1.12c-.32.41-.62.83-.9 1.25-.28.4-.53.84-.7 1.29s-.42.92-.42 1.49c0 .56.28 1.12.63 1.57.36.45.74.88 1.12 1.25s.74.83 1.12 1.12c.38.29.74.52 1.07.69.33.17.7.28 1.07.28.27 0 .54-.03.78-.06.24-.03.48-.12.67-.25.19-.13.38-.26.54-.42s.33-.36.46-.53c.13-.18.25-.37.33-.56.09-.2.15-.42.15-.65 0-.25-.08-.48-.22-.72-.14-.24-.31-.48-.5-.72z"/>
+                        </svg>
+                        Fazer Pedido por WhatsApp
+                    </a>
+                    <!-- Links para Instagram e Facebook -->
+                    <div class="flex items-center space-x-2">
+                        <a href="https://instagram.com/SEU_INSTAGRAM" target="_blank" class="bg-pink-500 text-white p-3 rounded-full shadow-md hover:bg-pink-600 transition duration-300">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 2.163c3.204 0 3.584.012 4.851.07 1.171.055 1.838.243 2.222.395.421.168.74.398 1.085.744.346.346.576.664.744 1.085.152.384.34 1.051.395 2.222.058 1.267.07 1.647.07 4.851s-.012 3.584-.07 4.851c-.055 1.171-.243 1.838-.395 2.222-.168.421-.398.74-.744 1.085-.346.346-.576.664-1.085.744-.384.152-1.051.34-2.222.395-1.267.058-1.647.07-4.851.07s-3.584-.012-4.851-.07c-1.171-.055-1.838-.243-2.222-.395-.421-.168-.74-.398-1.085-.744-.346-.346-.576-.664-.744-1.085-.152-.384-.34-1.051-.395-2.222-.058-1.267-.07-1.647-.07-4.851s.012-3.584.07-4.851c.055-1.171.243-1.838.395-2.222.168-.421.398-.74.744-1.085.346-.346.664-.576 1.085-.744.384-.152 1.051-.34 2.222-.395 1.267-.058 1.647-.07 4.851-.07zm0 14.883a3.883 3.883 0 100-7.766 3.883 3.883 0 000 7.766zm-5.617-10.278a1.442 1.442 0 100 2.884 1.442 1.442 0 000-2.884z"/>
+                            </svg>
+                        </a>
+                        <a href="https://facebook.com/SEU_FACEBOOK" target="_blank" class="bg-blue-600 text-white p-3 rounded-full shadow-md hover:bg-blue-700 transition duration-300">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 2.163c3.204 0 3.584.012 4.851.07 1.171.055 1.838.243 2.222.395.421.168.74.398 1.085.744.346.346.576.664.744 1.085.152.384.34 1.051.395 2.222.058 1.267.07 1.647.07 4.851s-.012 3.584-.07 4.851c-.055 1.171-.243 1.838-.395 2.222-.168.421-.398.74-.744 1.085-.346.346-.664.576-1.085.744-.384.152-1.051.34-2.222.395-1.267.058-1.647.07-4.851.07s-3.584-.012-4.851-.07c-1.171-.055-1.838-.243-2.222-.395-.421-.168-.74-.398-1.085-.744-.346-.346-.664-.576-1.085-.744-.152-.384-.34-1.051-.395-2.222-.058-1.267-.07-1.647-.07-4.851s.012-3.584.07-4.851c.055-1.171.243-1.838.395-2.222.168-.421.398-.74.744-1.085.346-.346.664-.576 1.085-.744.384-.152 1.051-.34 2.222-.395 1.267-.058 1.647-.07 4.851-.07zm0 14.883a3.883 3.883 0 100-7.766 3.883 3.883 0 000 7.766zm-5.617-10.278a1.442 1.442 0 100 2.884 1.442 1.442 0 000-2.884z"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rodapé Estilizado -->
+    <footer class="bg-[#1a202c] golden-border border-t-2 mt-8 py-4 px-6 flex flex-col md:flex-row items-center justify-between w-full max-w-lg mx-auto rounded-3xl">
+        <div class="text-center md:text-left mb-4 md:mb-0">
+            <p class="text-sm text-gray-400">&copy; 2024 Daniela's Lanches. Todos os direitos reservados.</p>
+        </div>
+        <div class="flex items-center space-x-4">
+            <!-- Avatar e informações do cardápio -->
+            <div class="flex flex-col items-center md:items-end">
+                <div class="w-12 h-12 rounded-full golden-bg flex items-center justify-center mb-1">
+                    <svg class="w-8 h-8 text-[#1a202c]" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM20 22.5c0-4.41-3.59-8-8-8s-8 3.59-8 8v.5c0 .28.22.5.5.5h15c.28 0 .5-.22.5-.5V22.5z"/>
+                    </svg>
+                </div>
+                <div class="text-sm text-center golden-text font-semibold">
+                    Menu:
+                    <ul class="text-xs text-gray-400 font-normal mt-1 text-right">
+                        <li>Sanduíche de Pernil</li>
+                        <li>Coxinha de Frango</li>
+                        <li>Bolo de Cenoura</li>
+                        <li>Sumo Natural</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module">
+        // Importa os módulos do Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, onSnapshot, increment, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Variáveis de configuração do Firebase, fornecidas pelo ambiente
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth, userId;
+
+        // Função para mostrar o modal de mensagem
+        function showMessageModal(title, content) {
+            const modal = document.getElementById('message-modal');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-content').innerText = content;
+            modal.classList.remove('hidden');
+        }
+
+        // Função para esconder o modal
+        document.getElementById('modal-close').addEventListener('click', () => {
+            document.getElementById('message-modal').classList.add('hidden');
+        });
+
+        // Inicializa o Firebase e autentica o utilizador
+        async function initializeFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                userId = auth.currentUser?.uid || crypto.randomUUID();
+
+                // Define o caminho para a contagem de utilizadores
+                const userCountRef = doc(db, `/artifacts/${appId}/public/data/user_stats/global_count`);
+
+                // Adiciona um listener para atualizar a contagem em tempo real
+                onSnapshot(userCountRef, (docSnap) => {
+                    const count = docSnap.exists() ? docSnap.data().totalUsers : 0;
+                    document.getElementById('user-count').textContent = count;
+                }, (error) => {
+                    console.error("Erro ao obter a contagem de utilizadores:", error);
+                });
+
+                console.log("Firebase inicializado e utilizador autenticado.");
+            } catch (error) {
+                console.error("Erro ao inicializar o Firebase ou autenticar:", error);
+                showMessageModal("Erro de Conexão", "Não foi possível conectar à base de dados. Tente novamente mais tarde.");
+            }
+        }
+
+        // --- Lógica do Texto-para-Voz (TTS) ---
+        async function playGreeting() {
+            try {
+                const prompt = "Olá! Seja bem-vindo à Daniela's Lanches. O seu sabor preferido espera por si.";
+                const payload = {
+                    contents: [{
+                        parts: [{ text: prompt }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: "Puck" }
+                            }
+                        }
+                    },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    
+                    const audio = new Audio(audioUrl);
+                    audio.play();
+                } else {
+                    console.error("Dados de áudio inválidos na resposta da API.");
+                }
+            } catch (error) {
+                console.error("Erro ao gerar ou tocar o áudio:", error);
+            }
+        }
+
+        // Funções auxiliares para converter PCM para WAV
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcmData, sampleRate) {
+            const buffer = new ArrayBuffer(44 + pcmData.length * 2);
+            const view = new DataView(buffer);
+
+            // WAV header
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + pcmData.length * 2, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true); // Número de canais
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, pcmData.length * 2, true);
+
+            // PCM audio data
+            let offset = 44;
+            for (let i = 0; i < pcmData.length; i++, offset += 2) {
+                view.setInt16(offset, pcmData[i], true);
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // Chama a função de inicialização do Firebase e o áudio de boas-vindas quando a página carregar
+        window.onload = function() {
+            initializeFirebase();
+            playGreeting();
+        };
+
+        // --- Lógica do Slideshow de Frases ---
+        const phrases = [
+            "O sabor que transforma o seu dia!",
+            "Feito com carinho para si.",
+            "Cada dentada, uma explosão de sabor.",
+            "Daniela's Lanches: mais que um lanche, uma experiência!"
+        ];
+        let currentPhraseIndex = 0;
+
+        function updatePhrase() {
+            const phraseElement = document.getElementById('current-phrase');
+            phraseElement.classList.remove('active');
+            setTimeout(() => {
+                phraseElement.textContent = phrases[currentPhraseIndex];
+                phraseElement.classList.add('active');
+                currentPhraseIndex = (currentPhraseIndex + 1) % phrases.length;
+            }, 1000);
+        }
+
+        // Inicia o slideshow
+        setInterval(updatePhrase, 5000);
+        document.addEventListener('DOMContentLoaded', updatePhrase);
+
+        // --- Lógica das Abas ---
+        const tabs = {
+            'tab-chat': 'section-chat',
+            'tab-register': 'section-register',
+            'tab-menu': 'section-menu'
+        };
+
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                const targetSectionId = tabs[button.id];
+                
+                // Remove a classe 'active' de todas as seções e 'golden-bg' de todos os botões
+                document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+                document.querySelectorAll('.tab-button').forEach(b => {
+                    b.classList.remove('golden-bg', 'text-[#1a202c]');
+                    b.classList.add('bg-gray-700', 'text-gray-200');
+                });
+                
+                // Adiciona a classe 'active' à seção de destino e destaca o botão
+                document.getElementById(targetSectionId).classList.add('active');
+                button.classList.remove('bg-gray-700', 'text-gray-200');
+                button.classList.add('golden-bg', 'text-[#1a202c]');
+            });
+        });
+
+        // --- Lógica do Cadastro (Firestore) ---
+        const registerForm = document.getElementById('register-form');
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!db) {
+                showMessageModal("Erro", "Base de dados não conectada. Tente recarregar a página.");
+                return;
+            }
+
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+
+            // Define o caminho para a coleção de utilizadores
+            const userRef = doc(db, `/artifacts/${appId}/public/data/users/${email}`);
+            const userCountRef = doc(db, `/artifacts/${appId}/public/data/user_stats/global_count`);
+
+            try {
+                // Tenta adicionar o documento do utilizador
+                await setDoc(userRef, {
+                    name: name,
+                    email: email,
+                    registeredAt: new Date(),
+                    userId: userId
+                });
+
+                // Tenta incrementar a contagem de utilizadores de forma segura com uma transação
+                await runTransaction(db, async (transaction) => {
+                    const countDoc = await transaction.get(userCountRef);
+                    const newCount = (countDoc.exists() ? countDoc.data().totalUsers : 0) + 1;
+                    transaction.set(userCountRef, { totalUsers: newCount });
+                });
+                
+                showMessageModal("Sucesso!", "Registo realizado com sucesso! Bem-vindo(a) à Daniela's Lanches.");
+                registerForm.reset();
+            } catch (error) {
+                console.error("Erro ao registar cliente:", error);
+                showMessageModal("Erro", "Falha ao registar. Verifique a sua conexão e tente novamente.");
+            }
+        });
+
+        // --- Lógica do Gerador de Slogans (Gemini API) ---
+        document.getElementById('slogan-generator-button').addEventListener('click', async () => {
+            showMessageModal("Gerando Slogan", "A criar um slogan de marketing... Por favor, aguarde.");
+            
+            try {
+                const prompt = "Gere 3 slogans de marketing curtos e criativos para uma lanchonete chamada 'Daniela's Lanches' que se foca em lanches caseiros e saborosos. Os slogans devem ser inspiradores e apetitosos.";
+                const payload = {
+                    contents: [{
+                        parts: [{ text: prompt }]
+                    }],
+                    generationConfig: {
+                        temperature: 0.8,
+                        maxOutputTokens: 100
+                    }
+                };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const sloganText = result.candidates[0].content.parts[0].text;
+                
+                showMessageModal("✨ Slogans de Marketing ✨", sloganText);
+
+            } catch (error) {
+                console.error("Erro ao gerar slogans:", error);
+                showMessageModal("Erro", "Não foi possível gerar os slogans. Tente novamente mais tarde.");
+            }
+        });
+
+        // --- Lógica do Sugestão de Menu (Gemini API) ---
+        const recommenderModal = document.getElementById('recommender-modal');
+        const recommenderInput = document.getElementById('recommender-input');
+        const recommenderButton = document.getElementById('recommender-button');
+        const recommenderResult = document.getElementById('recommender-result');
+        const recommenderText = document.getElementById('recommender-text');
+        const recommenderLoading = document.getElementById('recommender-loading');
+
+        document.getElementById('recommender-show-button').addEventListener('click', () => {
+            recommenderModal.style.display = 'flex';
+        });
+
+        document.getElementById('recommender-close').addEventListener('click', () => {
+            recommenderModal.style.display = 'none';
+        });
+
+        recommenderButton.addEventListener('click', async () => {
+            const userMood = recommenderInput.value.trim();
+            if (!userMood) {
+                showMessageModal("Atenção", "Por favor, descreva o seu humor ou desejo.");
+                return;
+            }
+
+            recommenderResult.classList.add('hidden');
+            recommenderLoading.classList.remove('hidden');
+
+            const menu = "Sanduíche de Pernil, Coxinha de Frango, Bolo de Cenoura com Chocolate e Sumos Naturais (laranja, limão, ou maracujá).";
+            const prompt = `Com base neste menu: ${menu}, sugere um prato que corresponda ao seguinte desejo do cliente: "${userMood}". A resposta deve ser curta, amigável e focar apenas na sugestão. Não inclua informações de preço.`;
+
+            try {
+                const payload = {
+                    contents: [{
+                        parts: [{ text: prompt }]
+                    }],
+                    generationConfig: {
+                        temperature: 0.8,
+                        maxOutputTokens: 100
+                    }
+                };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const suggestion = result.candidates[0].content.parts[0].text;
+                
+                recommenderText.innerText = suggestion;
+                recommenderResult.classList.remove('hidden');
+                recommenderLoading.classList.add('hidden');
+
+            } catch (error) {
+                console.error("Erro ao obter sugestão de menu:", error);
+                recommenderLoading.classList.add('hidden');
+                showMessageModal("Erro", "Não foi possível gerar a sugestão. Tente novamente mais tarde.");
+            }
+        });
+
+
+        // --- Lógica do Chatbot (Gemini API) ---
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const chatMessages = document.getElementById('chat-messages');
+        const typingIndicator = document.getElementById('typing-indicator');
+
+        let chatHistory = [];
+
+        // Função para exibir mensagem no chat
+        function displayMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('chat-bubble', sender);
+            messageDiv.innerHTML = text.replace(/\n/g, '<br>'); // Converte quebras de linha
+            chatMessages.prepend(messageDiv);
+        }
+
+        // Simula a primeira mensagem de boas-vindas do chatbot
+        function sendInitialGreeting() {
+            setTimeout(() => {
+                const welcomePrompt = "Olá! Seja bem-vindo à Daniela's Lanches. Eu sou a sua assistente virtual. Como posso te ajudar hoje? Posso falar sobre o nosso menu ou responder outras dúvidas.";
+                displayMessage(welcomePrompt, 'ai');
+                chatHistory.push({ role: "model", parts: [{ text: welcomePrompt }] });
+            }, 1000);
+        }
+
+        // Chama a saudação inicial ao carregar a página
+        document.addEventListener('DOMContentLoaded', sendInitialGreeting);
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const userMessage = chatInput.value.trim();
+            if (!userMessage) return;
+
+            displayMessage(userMessage, 'user');
+            chatInput.value = '';
+
+            const prompt = `Considere que você é um assistente virtual para a lanchonete "Daniela's Lanches". Responda de forma amigável e direta. O menu é: Sanduíche de Pernil, Coxinha de Frango, Bolo de Cenoura com Chocolate e Sumos Naturais (laranja, limão, maracujá). O utilizador perguntou: "${userMessage}". Responda de acordo com o menu ou forneça uma resposta útil e acolhedora.`;
+            chatHistory.push({ role: "user", parts: [{ text: userMessage }] });
+
+            typingIndicator.classList.remove('hidden');
+
+            try {
+                const payload = {
+                    contents: chatHistory,
+                    generationConfig: {
+                        temperature: 0.7,
+                        maxOutputTokens: 200
+                    }
+                };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Erro na API: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const aiResponse = result.candidates[0].content.parts[0].text;
+                
+                typingIndicator.classList.add('hidden');
+                displayMessage(aiResponse, 'ai');
+                chatHistory.push({ role: "model", parts: [{ text: aiResponse }] });
+            } catch (error) {
+                console.error("Erro ao obter resposta da IA:", error);
+                typingIndicator.classList.add('hidden');
+                displayMessage("Desculpe, não consegui me conectar no momento. Por favor, tente novamente mais tarde.", 'ai');
+            }
+        });
+
+    </script>
+</body>
+</html>
